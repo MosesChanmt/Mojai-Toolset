@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MoJai Toolset PRO</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.3);
+            --text: #f1f5f9;
+            --text-dim: #94a3b8;
+            --danger: #ef4444;
+            --success: #10b981;
+        }
+
+        * { box-sizing: border-box; transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        body { 
+            margin: 0; font-family: 'Inter', system-ui, sans-serif; 
+            background: var(--bg); color: var(--text); min-height: 100vh;
+            background-image: radial-gradient(circle at 50% -20%, #1e293b 0%, #0f172a 100%);
+        }
+
+        nav {
+            padding: 15px 40px; display: flex; justify-content: space-between; align-items: center;
+            backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,0.1);
+            position: sticky; top: 0; z-index: 1000; background: rgba(15, 23, 42, 0.8);
+        }
+        .logo { font-size: 1.5rem; font-weight: 800; color: var(--accent); cursor: pointer; letter-spacing: -1px; }
+        .back-btn { background: transparent; border: 1px solid var(--accent); color: var(--accent); padding: 8px 16px; border-radius: 8px; cursor: pointer; display: none; }
+        .back-btn:hover { background: var(--accent); color: #000; }
+
+        .home-view { max-width: 1000px; margin: 80px auto; padding: 20px; text-align: center; }
+        .hero h1 { font-size: 3.5rem; margin-bottom: 10px; background: linear-gradient(to bottom, #fff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero p { color: var(--text-dim); margin-bottom: 50px; }
+
+        .tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; }
+        .tool-card {
+            background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1);
+            padding: 40px; border-radius: 24px; cursor: pointer; text-align: left;
+            position: relative; overflow: hidden; backdrop-filter: blur(10px);
+        }
+        .tool-card:hover {
+            transform: translateY(-10px); border-color: var(--accent);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4), 0 0 20px var(--accent-glow);
+        }
+        .tool-card h3 { font-size: 1.5rem; margin: 0 0 10px 0; color: var(--accent); }
+        .tool-card p { color: var(--text-dim); line-height: 1.6; margin: 0; }
+
+        .tool-view { display: none; max-width: 1200px; margin: 40px auto; padding: 20px; animation: fadeIn 0.5s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .workspace { background: var(--card-bg); border-radius: 24px; border: 1px solid rgba(255,255,255,0.1); padding: 30px; }
+        .drop-zone { 
+            border: 2px dashed #475569; padding: 60px; text-align: center; border-radius: 16px; 
+            cursor: pointer; background: rgba(255,255,255,0.02); margin-bottom: 25px;
+        }
+        .drop-zone.drag-over, .diff-box.drag-over { border-color: var(--accent) !important; background: rgba(56, 189, 248, 0.05) !important; }
+        .btn { background: var(--accent); color: #0f172a; padding: 14px 28px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 1rem; width: 100%; margin-top: 15px; }
+        .btn:disabled { background: #475569; cursor: not-allowed; }
+
+        /* Controls */
+        .param-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .control-group { background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px; }
+        .control-group label { display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--accent); }
+        select, input[type="text"], input[type="number"] { background: #0f172a; color: white; border: 1px solid var(--accent); padding: 8px; border-radius: 8px; width: 100%; }
+        
+        /* PDF Architect Controls */
+        .file-controls { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .seq-btn { background: #334155; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 4px 12px; cursor: pointer; font-weight: bold; font-size: 14px; }
+        .seq-btn:hover { background: var(--accent); color: #000; }
+        .file-name-label { flex-grow: 1; font-weight: bold; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* Universal Items */
+        .stamper-top-bar { display: flex; gap: 12px; align-items: center; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 16px; margin-bottom: 15px; flex-wrap: wrap; }
+        .zoom-controls { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.3); padding: 5px 12px; border-radius: 8px; }
+        .stamper-workspace { width: 100%; display: flex; justify-content: center; overflow: auto; background: #020617; border-radius: 16px; padding: 40px; max-height: 75vh; border: 1px solid rgba(255,255,255,0.05); }
+        #pdf-render-wrap { position: relative; background: white; transform-origin: top center; }
+        #pdf-stamp-overlay { position: absolute; border: 2px dashed var(--accent); cursor: move; z-index: 10; display: none; user-select: none; }
+        #pdf-stamp-overlay img { width: 100%; height: 100%; pointer-events: none; }
+        .resize-handle { position: absolute; width: 16px; height: 16px; background: var(--accent); right: -8px; bottom: -8px; cursor: nwse-resize; border-radius: 4px; }
+        .mini-drop { background: rgba(255,255,255,0.05); border: 1px dashed #475569; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; color: var(--accent); }
+        .btn-sm { width: auto; padding: 6px 12px; font-size: 0.9rem; background: #334155; color: white; margin-top: 0; }
+        .btn-nav { width: auto; padding: 10px 20px; margin-top: 0; }
+        
+        .batch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-top: 20px; }
+        .batch-item { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 16px; position: relative; border: 1px solid rgba(255,255,255,0.1); }
+        .batch-item canvas { width: 100%; height: auto; border-radius: 8px; background: #fff; margin-top: 10px; }
+        .remove-task { position: absolute; top: 12px; right: 12px; background: var(--danger); border: none; color: white; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; z-index: 5; }
+        .file-item { background: rgba(30, 41, 59, 0.4); padding: 20px; border-radius: 16px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.05); }
+        .page-grid { display: flex; gap: 12px; overflow-x: auto; padding: 15px 5px; min-height: 100px; }
+        .page-thumb { position: relative; flex-shrink: 0; background: #fff; border-radius: 4px; line-height: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        /* Diff UI */
+        .diff-split-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+        .diff-box { 
+            position: relative; border: 2px dashed #475569; border-radius: 12px; background: rgba(255,255,255,0.02); 
+            min-height: 250px; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
+        }
+        .diff-box.has-file { border-style: solid; border-color: #334155; background: white; }
+        .diff-box canvas { max-width: 100%; height: auto; }
+        .diff-preview-box { text-align: center; background: #020617; padding: 25px; border-radius: 20px; border: 1px solid var(--accent-glow); }
+        .legend { display: flex; justify-content: center; gap: 20px; margin-bottom: 15px; font-size: 0.85rem; }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .dot { width: 12px; height: 12px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <div class="logo" onclick="toggleView('home')">MOJAI TOOLSET</div>
+    <button id="backBtn" class="back-btn" onclick="toggleView('home')">← Back to Index</button>
+</nav>
+
+<div id="view-home" class="home-view">
+    <div class="hero"><h1>Precision, Speed, Privacy</h1><p>Local browser processing. Your files never leave your device.</p></div>
+    <div class="tool-grid">
+        <div class="tool-card" onclick="toggleView('qrcode')"><h3 style="color:#6366f1">🔗 QR Code Studio</h3><p>Generate high-quality QR codes instantly with custom styles.</p></div>
+        <div class="tool-card" onclick="toggleView('stamper')"><h3 style="color:#fbbf24">🏗️ Drawing Stamper</h3><p>Visual "Temp Drawing" stamp with per-page custom positioning.</p></div>
+        <div class="tool-card" onclick="toggleView('thicken')"><h3 style="color:#fbbf24">✒️ Batch Outline Thickener</h3><p>Bolden multiple B&W images in seconds.</p></div>
+        <div class="tool-card" onclick="toggleView('diff')"><h3 style="color:#10b981">🌓 Drawing Diff Overlay</h3><p>Compare two drawings with color-coded analysis.</p></div>
+        <div class="tool-card" onclick="toggleView('vector')"><h3>📐 Precision Vectorizer</h3><p>Convert JPG/PNG to SVG with line reconnection.</p></div>
+        <div class="tool-card" onclick="toggleView('pdf')"><h3>📄 PDF Visual Architect</h3><p>Merge, delete, and reorder PDF pages visually.</p></div>
+    </div>
+</div>
+
+<div id="view-qrcode" class="tool-view">
+    <div class="workspace">
+        <h2 style="margin-top:0">QR Code Studio</h2>
+        <div class="qr-layout" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+            <div id="qrcode" style="background:white; padding:10px; border-radius:8px;"></div>
+            <div class="param-controls" style="width:100%">
+                <div class="control-group"><label>Content</label><input type="text" id="qr-text" value="https://moses.tools"></div>
+                <div class="control-group"><label>Size</label><input type="number" id="qr-size" value="256"></div>
+                <div class="control-group"><label>Foreground</label><input type="color" id="qr-color-dark" value="#000000" style="height:40px"></div>
+                <div class="control-group"><label>Background</label><input type="color" id="qr-color-light" value="#ffffff" style="height:40px"></div>
+            </div>
+            <button class="btn" onclick="downloadQR()" style="background:var(--success)">💾 DOWNLOAD PNG</button>
+        </div>
+    </div>
+</div>
+
+<div id="view-stamper" class="tool-view">
+    <div class="workspace">
+        <div class="stamper-top-bar">
+            <div class="mini-drop" id="s-pdf-drop">📂 PDF <input type="file" id="s-pdf-input" hidden accept="application/pdf"></div>
+            <div class="mini-drop" id="s-stamp-drop">🎨 Stamp <input type="file" id="s-stamp-input" hidden accept="image/*"></div>
+            <div class="zoom-controls"><button class="btn-sm" onclick="adjustZoom(-0.2)">－</button><span id="zoom-level">100%</span><button class="btn-sm" onclick="adjustZoom(0.2)">＋</button></div>
+            <div style="flex:1"></div>
+            <button class="btn btn-nav" onclick="changeSPage(-1)">PREV</button>
+            <div id="s-page-info" style="font-weight:bold; min-width:60px; text-align:center">0 / 0</div>
+            <button class="btn btn-nav" onclick="changeSPage(1)">NEXT</button>
+            <button class="btn btn-nav" style="background:var(--success)" onclick="saveStampedPDF()">💾 EXPORT PDF</button>
+        </div>
+        <div class="stamper-workspace"><div id="pdf-render-wrap"><canvas id="s-canvas"></canvas><div id="pdf-stamp-overlay"><img id="s-stamp-img"><div class="resize-handle"></div></div></div></div>
+    </div>
+</div>
+
+<div id="view-thicken" class="tool-view">
+    <div class="workspace">
+        <h2 style="margin-top:0">Batch Outline Thickener</h2>
+        <div class="param-controls">
+            <div class="control-group">
+                <label>Thickness: <input type="number" id="t-blur-num" step="0.1" value="1.0" style="width:60px; display:inline; padding:2px; margin-left:5px;"></label>
+                <input type="range" id="t-blur" min="0" max="15" step="0.1" value="1">
+            </div>
+            <div class="control-group">
+                <label>Threshold: <input type="number" id="t-thresh-num" step="1" value="128" style="width:60px; display:inline; padding:2px; margin-left:5px;"></label>
+                <input type="range" id="t-thresh" min="0" max="255" value="128">
+            </div>
+            <div class="control-group">
+                <label>Export Format</label>
+                <select id="t-format">
+                    <option value="png">PNG (Lossless)</option>
+                    <option value="jpg">JPG (Compressed)</option>
+                    <option value="svg">SVG (Vector Path)</option>
+                </select>
+            </div>
+        </div>
+        <div class="drop-zone" id="t-drop"><span>Drop JPG/PNG images here</span><input type="file" id="t-input" multiple hidden accept="image/*"></div>
+        <div id="thicken-batch-ui" style="display:none"><button id="t-download-all" class="btn">Download Processed (.zip)</button><div class="batch-list" id="t-batch-list"></div></div>
+    </div>
+</div>
+
+<div id="view-diff" class="tool-view">
+    <div class="workspace">
+        <h2 style="margin-top:0">Drawing Difference Overlay</h2>
+        <div class="diff-split-container">
+            <div id="d-box-old" class="diff-box"><span>DROP OLD PDF HERE</span><input type="file" id="d-old-in" hidden accept="application/pdf"><canvas id="d-can-old" style="display:none"></canvas></div>
+            <div id="d-box-new" class="diff-box"><span>DROP NEW PDF HERE</span><input type="file" id="d-new-in" hidden accept="application/pdf"><canvas id="d-can-new" style="display:none"></canvas></div>
+        </div>
+        <div class="diff-preview-box">
+            <div class="legend">
+                <div class="legend-item"><div class="dot" style="background:#ef4444"></div><span>Added</span></div>
+                <div class="legend-item"><div class="dot" style="background:#10b981"></div><span>Deleted</span></div>
+                <div class="legend-item"><div class="dot" style="background:#64748b"></div><span>Unchanged</span></div>
+            </div>
+            <canvas id="d-can-diff" style="max-width:100%; margin-bottom:15px; background:white;"></canvas>
+            <button class="btn" style="background:var(--success)" onclick="downloadDiff()">💾 DOWNLOAD PNG</button>
+        </div>
+    </div>
+</div>
+
+<div id="view-vector" class="tool-view">
+    <div class="workspace">
+        <h2 style="margin-top:0">Precision Vectorizer</h2>
+        <div class="drop-zone" id="v-drop"><span>Drop JPG/PNG images here</span><input type="file" id="v-input" multiple hidden accept="image/*"></div>
+        <div id="v-file-list"></div>
+        <button id="v-download" class="btn" style="display:none">Download All SVG (.zip)</button>
+    </div>
+</div>
+
+<div id="view-pdf" class="tool-view">
+    <div class="workspace">
+        <h2 style="margin-top:0">Visual PDF Architect</h2>
+        <div class="drop-zone" id="p-drop"><span>Drop PDFs here</span><input type="file" id="p-input" multiple hidden accept="application/pdf"></div>
+        <div id="p-list"></div>
+        <button id="p-export" class="btn" disabled onclick="exportArchitectPDF()">Merge & Export PDF</button>
+    </div>
+</div>
+
+<script>
+    const { PDFDocument } = PDFLib;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    function toggleView(viewId) {
+        document.querySelectorAll('.tool-view, .home-view').forEach(v => v.style.display = 'none');
+        const target = document.getElementById('view-' + viewId);
+        if(target) target.style.display = 'block';
+        document.getElementById('backBtn').style.display = viewId === 'home' ? 'none' : 'block';
+        if(viewId === 'qrcode') generateQR();
+        window.scrollTo(0,0);
+    }
+
+    function setupDragZone(elementId, inputId, handler) {
+        const el = document.getElementById(elementId);
+        const input = document.getElementById(inputId);
+        el.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('drag-over'); });
+        el.addEventListener('dragleave', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('drag-over'); });
+        el.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('drag-over'); if(e.dataTransfer.files.length) handler(e.dataTransfer.files); });
+        el.addEventListener('click', () => input.click());
+    }
+
+    // QR
+    function generateQR() {
+        const container = document.getElementById("qrcode"); container.innerHTML = "";
+        new QRCode(container, { text: document.getElementById("qr-text").value || " ", width: parseInt(document.getElementById("qr-size").value) || 256, height: parseInt(document.getElementById("qr-size").value) || 256, colorDark: document.getElementById("qr-color-dark").value, colorLight: document.getElementById("qr-color-light").value, correctLevel: QRCode.CorrectLevel.H });
+    }
+    ['qr-text', 'qr-size', 'qr-color-dark', 'qr-color-light'].forEach(id => document.getElementById(id).oninput = generateQR);
+    function downloadQR() { const img = document.querySelector("#qrcode img"); if(img) { const a = document.createElement("a"); a.href = img.src; a.download = "qrcode.png"; a.click(); } }
+
+    // Stamper
+    let sPdfLib, sPdfJS, sCurrentPage = 1, sTotalPages = 0, sStampData = localStorage.getItem('moses_saved_stamp'), sPageConfigs = {}, currentZoom = 1.0;
+    const sOverlay = document.getElementById('pdf-stamp-overlay'), sImg = document.getElementById('s-stamp-img');
+    if(sStampData) { sImg.src = sStampData; sOverlay.style.display = 'block'; sOverlay.style.width='150px'; }
+    setupDragZone('s-pdf-drop', 's-pdf-input', handleSPdfFiles);
+    setupDragZone('s-stamp-drop', 's-stamp-input', handleSStampFiles);
+    document.getElementById('s-pdf-input').onchange = (e) => handleSPdfFiles(e.target.files);
+    document.getElementById('s-stamp-input').onchange = (e) => handleSStampFiles(e.target.files);
+    async function handleSPdfFiles(files) { const buf = await files[0].arrayBuffer(); sPdfLib = await PDFDocument.load(buf); sPdfJS = await pdfjsLib.getDocument({data: buf}).promise; sTotalPages = sPdfJS.numPages; sCurrentPage = 1; sPageConfigs = {}; currentZoom=1.0; renderSPage(1); }
+    async function handleSStampFiles(files) { const r = new FileReader(); r.onload = (f) => { const temp = new Image(); temp.onload = () => { const c = document.createElement('canvas'); c.width = temp.width; c.height = temp.height; const ctx = c.getContext('2d'); ctx.drawImage(temp, 0, 0); const d = ctx.getImageData(0,0,c.width,c.height); for(let i=0; i<d.data.length; i+=4) if(d.data[i]>220 && d.data[i+1]>220 && d.data[i+2]>220) d.data[i+3]=0; ctx.putImageData(d, 0, 0); sStampData = c.toDataURL(); localStorage.setItem('moses_saved_stamp', sStampData); sImg.src = sStampData; sOverlay.style.display = 'block'; }; temp.src = f.target.result; }; r.readAsDataURL(files[0]); }
+    async function renderSPage(num) { if(!sPdfJS) return; const page = await sPdfJS.getPage(num), vp = page.getViewport({scale: 2.0 * currentZoom}); const can = document.getElementById('s-canvas'); can.height = vp.height; can.width = vp.width; await page.render({canvasContext: can.getContext('2d'), viewport: vp}).promise; document.getElementById('s-page-info').innerText = `${num} / ${sTotalPages}`; document.getElementById('zoom-level').innerText = `${Math.round(currentZoom * 100)}%`; if(sPageConfigs[num]) { const conf = sPageConfigs[num]; sOverlay.style.width = (conf.w * currentZoom) + 'px'; sOverlay.style.height = (conf.h * currentZoom) + 'px'; sOverlay.style.left = (conf.x * currentZoom) + 'px'; sOverlay.style.top = (conf.y * currentZoom) + 'px'; } }
+    function adjustZoom(delta) { saveSPageData(); currentZoom = Math.max(0.2, Math.min(3.0, currentZoom + delta)); renderSPage(sCurrentPage); }
+    function changeSPage(d) { saveSPageData(); const next = sCurrentPage+d; if(next>=1 && next<=sTotalPages) { sCurrentPage=next; renderSPage(next); } }
+    function saveSPageData() { if(sOverlay.style.display==='block' && sOverlay.style.left) { sPageConfigs[sCurrentPage]={ x: parseFloat(sOverlay.style.left) / currentZoom, y: parseFloat(sOverlay.style.top) / currentZoom, w: sOverlay.offsetWidth / currentZoom, h: sOverlay.offsetHeight / currentZoom }; } }
+    let isD = false, isR = false, sX, sY, sW, sH, sL, sT;
+    sOverlay.onmousedown = (e) => { if(e.target.className==='resize-handle') { isR=true; sW=sOverlay.offsetWidth; sH=sOverlay.offsetHeight; } else { isD=true; sL=sOverlay.offsetLeft; sT=sOverlay.offsetTop; } sX=e.clientX; sY=e.clientY; e.preventDefault(); };
+    window.addEventListener('mousemove', (e) => { if(isD) { sOverlay.style.left=(sL+e.clientX-sX)+'px'; sOverlay.style.top=(sT+e.clientY-sY)+'px'; } if(isR) { const r = sImg.naturalWidth/sImg.naturalHeight; const nw = sW+(e.clientX-sX); sOverlay.style.width=nw+'px'; sOverlay.style.height=(nw/r)+'px'; } });
+    window.addEventListener('mouseup', () => { if(isD||isR) saveSPageData(); isD=isR=false; });
+    async function saveStampedPDF() { saveSPageData(); const pages = sPdfLib.getPages(), stampImg = await sPdfLib.embedPng(sStampData), can = document.getElementById('s-canvas'); for(let i=1; i<=pages.length; i++) { if(sPageConfigs[i]) { const target = pages[i-1], {width, height} = target.getSize(), conf = sPageConfigs[i]; const rx = width / (can.width / currentZoom), ry = height / (can.height / currentZoom); target.drawImage(stampImg, { x: conf.x * rx, y: height - (conf.y * ry) - (conf.h * ry), width: conf.w * rx, height: conf.h * ry }); } } const b = await sPdfLib.save(); const a = document.createElement('a'); a.href=URL.createObjectURL(new Blob([b], {type:'application/pdf'})); a.download = "stamped.pdf"; a.click(); }
+
+    // Thicken
+    let thickenTasks = [];
+    setupDragZone('t-drop', 't-input', handleThickenFiles);
+    document.getElementById('t-input').onchange = (e) => handleThickenFiles(e.target.files);
+    
+    // Fine-tune sync
+    const tB = document.getElementById('t-blur'), tBN = document.getElementById('t-blur-num');
+    const tT = document.getElementById('t-thresh'), tTN = document.getElementById('t-thresh-num');
+    tB.oninput = () => { tBN.value = tB.value; renderBatchThicken(); };
+    tBN.oninput = () => { tB.value = tBN.value; renderBatchThicken(); };
+    tT.oninput = () => { tTN.value = tT.value; renderBatchThicken(); };
+    tTN.oninput = () => { tT.value = tTN.value; renderBatchThicken(); };
+
+    async function handleThickenFiles(files) { document.getElementById('thicken-batch-ui').style.display = 'block'; for(let f of files) { const img = new Image(), url = URL.createObjectURL(f); img.onload = () => { const id = 'tk-' + Math.random().toString(36).substr(2, 9); const item = document.createElement('div'); item.className='batch-item'; item.id=id; item.innerHTML=`<span>${f.name}</span><button class="remove-task" onclick="removeThickenTask('${id}')">×</button><canvas></canvas>`; document.getElementById('t-batch-list').appendChild(item); thickenTasks.push({ id, img, canvas: item.querySelector('canvas'), fileName: f.name }); renderBatchThicken(); URL.revokeObjectURL(url); }; img.src = url; } }
+    function removeThickenTask(id) { thickenTasks = thickenTasks.filter(t => t.id !== id); document.getElementById(id).remove(); }
+    function renderBatchThicken() { const b = parseFloat(tBN.value), t = parseInt(tTN.value); thickenTasks.forEach(tk => { tk.canvas.width = tk.img.width; tk.canvas.height = tk.img.height; const ctx = tk.canvas.getContext('2d'); ctx.filter=`blur(${b}px)`; ctx.drawImage(tk.img,0,0); const d = ctx.getImageData(0,0,tk.canvas.width,tk.canvas.height), p = d.data; for(let i=0; i<p.length; i+=4) { const g = (p[i]+p[i+1]+p[i+2])/3 < t ? 0 : 255; p[i]=p[i+1]=p[i+2]=g; p[i+3]=255; } ctx.filter='none'; ctx.putImageData(d,0,0); }); }
+    document.getElementById('t-download-all').onclick = async () => { const fmt = document.getElementById('t-format').value; const zip = new JSZip(); thickenTasks.forEach(tk => { const name = tk.fileName.split('.')[0]; if(fmt === 'svg') { const c = tk.canvas, d = c.getContext('2d').getImageData(0,0,c.width,c.height).data, grid = new Uint8Array(c.width*c.height); for(let i=0; i<c.width*c.height; i++) grid[i] = (d[i*4]+d[i*4+1]+d[i*4+2])/3 < 128 ? 1 : 0; let path = ""; for(let y=0; y<c.height; y++){ let s=-1; for(let x=0; x<c.width; x++){ if(grid[y*c.width+x]){ if(s===-1)s=x; } else if(s!==-1){ path+=`M${s} ${y}h${x-s} `; s=-1; } } if(s!==-1) path+=`M${s} ${y}h${c.width-s} `; } zip.file(name + '.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}"><path d="${path}" fill="none" stroke="black" stroke-width="1.1"/></svg>`); } else { zip.file(name + '.' + fmt, tk.canvas.toDataURL(fmt==='png'?'image/png':'image/jpeg').split(',')[1], {base64:true}); } }); zip.generateAsync({type:"blob"}).then(c => { const a=document.createElement('a'); a.href=URL.createObjectURL(c); a.download=`thickened_${fmt}.zip`; a.click(); }); };
+
+    // Diff
+    setupDragZone('d-box-old', 'd-old-in', (f) => processDiffFile(f[0], 'old'));
+    setupDragZone('d-box-new', 'd-new-in', (f) => processDiffFile(f[0], 'new'));
+    document.getElementById('d-old-in').onchange = (e) => processDiffFile(e.target.files[0], 'old');
+    document.getElementById('d-new-in').onchange = (e) => processDiffFile(e.target.files[0], 'new');
+    async function processDiffFile(file, type) { if(!file || file.type !== "application/pdf") return; const buf = await file.arrayBuffer(), pdf = await pdfjsLib.getDocument({data: buf}).promise, page = await pdf.getPage(1), vp = page.getViewport({scale: 2.0}); const can = document.getElementById(type === 'old' ? 'd-can-old' : 'd-can-new'); can.width = vp.width; can.height = vp.height; await page.render({canvasContext: can.getContext('2d'), viewport: vp}).promise; document.getElementById(type === 'old' ? 'd-box-old' : 'd-box-new').classList.add('has-file'); document.getElementById(type === 'old' ? 'd-lab-old' : 'd-lab-new')?.remove(); can.style.display="block"; renderSmartDiff(); }
+    function renderSmartDiff() { const cO = document.getElementById('d-can-old'), cN = document.getElementById('d-can-new'), cD = document.getElementById('d-can-diff'); if(!cO.width || !cN.width) return; cD.width = Math.max(cO.width, cN.width); cD.height = Math.max(cO.height, cN.height); const ctx = cD.getContext('2d'), tO = document.createElement('canvas'), tN = document.createElement('canvas'); [tO, tN].forEach(c => { c.width = cD.width; c.height = cD.height; const x = c.getContext('2d'); x.fillStyle="white"; x.fillRect(0,0,c.width,c.height); }); tO.getContext('2d').drawImage(cO,0,0); tN.getContext('2d').drawImage(cN,0,0); const iO = tO.getContext('2d').getImageData(0,0,cD.width,cD.height), iN = tN.getContext('2d').getImageData(0,0,cD.width,cD.height), out = ctx.createImageData(cD.width, cD.height); for(let i=0; i<iO.data.length; i+=4) { const l1 = (iO.data[i]+iO.data[i+1]+iO.data[i+2])/3, l2 = (iN.data[i]+iN.data[i+1]+iN.data[i+2])/3; if(Math.abs(l1-l2) < 30) { const g = l1 > 240 ? 255 : 120; out.data[i]=out.data[i+1]=out.data[i+2]=g; } else if(l1 < l2) { out.data[i]=16; out.data[i+1]=185; out.data[i+2]=129; } else { out.data[i]=239; out.data[i+1]=68; out.data[i+2]=68; } out.data[i+3]=255; } ctx.putImageData(out,0,0); }
+    function downloadDiff() { const c = document.getElementById('d-can-diff'); if(c.width){ const a=document.createElement('a'); a.href=c.toDataURL(); a.download="diff.png"; a.click(); } }
+
+    // Vector
+    let vRes = [];
+    setupDragZone('v-drop', 'v-input', handleVFiles);
+    document.getElementById('v-input').onchange = (e) => handleVFiles(e.target.files);
+    async function handleVFiles(files) { const list = document.getElementById('v-file-list'); list.innerHTML = ""; vRes = []; for(let file of files) { const reader = new FileReader(); reader.onload = (ev) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width*2.5; c.height = img.height*2.5; const ctx = c.getContext('2d'); ctx.drawImage(img,0,0,c.width,c.height); const data = ctx.getImageData(0,0,c.width,c.height).data, grid = new Uint8Array(c.width*c.height); for(let i=0; i<c.width*c.height; i++) grid[i] = (data[i*4]+data[i*4+1]+data[i*4+2])/3 < 180 ? 1 : 0; let p = ""; for(let y=0; y<c.height; y++){ let s=-1; for(let x=0; x<c.width; x++){ if(grid[y*c.width+x]){ if(s===-1)s=x; } else if(s!==-1){ p+=`M${s} ${y}h${x-s} `; s=-1; } } if(s!==-1) p+=`M${s} ${y}h${c.width-s} `; } vRes.push({name: file.name.split('.')[0]+'.svg', content: `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}"><path d="${p}" fill="none" stroke="black" stroke-width="1.1"/></svg>`}); list.innerHTML += `<div class="v-item" style="background:rgba(255,255,255,0.05); padding:10px; border-radius:8px; margin-top:10px;"><span>${file.name}</span><span style="color:var(--success); float:right;">✓</span></div>`; document.getElementById('v-download').style.display = "block"; }; img.src = ev.target.result; }; reader.readAsDataURL(file); } }
+    document.getElementById('v-download').onclick = async () => { const zip = new JSZip(); vRes.forEach(f => zip.file(f.name, f.content)); zip.generateAsync({type:"blob"}).then(c => { const a = document.createElement('a'); a.href=URL.createObjectURL(c); a.download="vectors.zip"; a.click(); }); };
+
+    // PDF Architect
+    let pFiles = [];
+    setupDragZone('p-drop', 'p-input', handlePFiles);
+    document.getElementById('p-input').onchange = (e) => handlePFiles(e.target.files);
+    async function handlePFiles(files) { for(let f of files) { if(f.type !== "application/pdf") continue; const buf = await f.arrayBuffer(), doc = await PDFDocument.load(buf); const obj = { id: 'p-'+Math.random().toString(36).substr(2, 6), name: f.name, pdfDoc: doc, pages: Array.from({length: doc.getPageCount()}, (_,i)=>i) }; pFiles.push(obj); await renderPFile(obj); } updatePExportBtn(); }
+    async function renderPFile(obj) { const item = document.createElement('div'); item.className = 'file-item'; item.id = obj.id; item.innerHTML = `<div class="file-controls"><button class="seq-btn" onclick="movePRow('${obj.id}', -1)">↑</button><button class="seq-btn" onclick="movePRow('${obj.id}', 1)">↓</button><span class="file-name-label">${obj.name}</span></div><div class="page-grid"></div>`; document.getElementById('p-list').appendChild(item); const grid = item.querySelector('.page-grid'), pdf = await pdfjsLib.getDocument({data: await obj.pdfDoc.save()}).promise; for(let i=0; i<obj.pages.length; i++) { const page = await pdf.getPage(i+1), vp = page.getViewport({scale: 0.15}), thumb = document.createElement('div'); thumb.className = 'page-thumb'; const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise; const del = document.createElement('button'); del.className = 'remove-task'; del.style.top='-8px'; del.style.right='-8px'; del.innerHTML = '×'; del.onclick = (e) => { e.stopPropagation(); obj.pages[i] = null; thumb.remove(); if (obj.pages.every(p => p === null)) { item.remove(); pFiles = pFiles.filter(f => f.id !== obj.id); updatePExportBtn(); } }; thumb.append(c, del); grid.append(thumb); } }
+    function movePRow(id, direction) { const list = document.getElementById('p-list'), row = document.getElementById(id); if (direction === -1 && row.previousElementSibling) list.insertBefore(row, row.previousElementSibling); else if (direction === 1 && row.nextElementSibling) list.insertBefore(row.nextElementSibling, row); }
+    function updatePExportBtn() { document.getElementById('p-export').disabled = (pFiles.length === 0); }
+    async function exportArchitectPDF() { const out = await PDFDocument.create(), order = [...document.getElementById('p-list').querySelectorAll('.file-item')].map(el => el.id); for(let id of order) { const file = pFiles.find(f => f.id === id), active = file.pages.filter(p => p !== null); if(active.length > 0) { const copied = await out.copyPages(file.pdfDoc, active); copied.forEach(p => out.addPage(p)); } } const b = await out.save(); const a = document.createElement('a'); a.href=URL.createObjectURL(new Blob([b], {type:'application/pdf'})); a.download = "merged.pdf"; a.click(); }
+</script>
+</body>
+</html>
